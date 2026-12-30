@@ -20,7 +20,7 @@ authors = ["Mxucc <128977511+Mxucc@users.noreply.github.com>"]
 # Standalone KuKu open-source ecosystem crates
 kuku-core = { git = "https://github.com/kukuvm/kuku-core.git", branch = "main" }
 kuku-apk = { git = "https://github.com/kukuvm/kuku-apk.git", branch = "main" }
-kuku-proto = { git = "https://github.com/kukuvm/kuku-proto.git", branch = "main" }
+kuku-proto = { git = "https://github.com/noevers/kuku-proto.git", branch = "selfhosted/main" }
 kuku-gfx = { git = "https://github.com/kukuvm/kuku-gfx.git", branch = "main", default-features = false }
 kuku-remote = { path = "crate" }
 

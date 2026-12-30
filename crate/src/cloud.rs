@@ -4370,6 +4370,7 @@ fn is_official_default_cloud_origin(url: &str) -> bool {
         "https://control-remote.kukuvm.com"
             | "https://cloud.kukuvm.com"
             | "https://api.kukuvm.com"
+            | "https://sync.666889.xyz"
     )
 }
 
@@ -4402,9 +4403,7 @@ pub fn resolve_effective_cloud_base_url(requested: &str) -> (String, Vec<String>
         fallbacks.push(clean_req);
     }
     for builtin in [
-        "https://control-remote.kukuvm.com",
-        "https://cloud.kukuvm.com",
-        "https://api.kukuvm.com",
+        "https://sync.666889.xyz",
     ] {
         if builtin != primary && !fallbacks.iter().any(|x| x == builtin) {
             fallbacks.push(builtin.to_owned());

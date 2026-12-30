@@ -53,20 +53,6 @@ export const BUILTIN_THEME_PRESETS: readonly ThemePresetDescriptor[] = [
   { id: "legacy-violet", swatchHex: "#6366f1", labelKey: "theme.presetLegacyViolet", isLegacy: true },
 ] as const;
 
-function isLikelyMobileViewport(): boolean {
-  if (typeof window === "undefined") return false;
-  if (typeof navigator !== "undefined") {
-    const ua = navigator.userAgent || "";
-    if (
-      /Android|iPhone|iPad|iPod|HarmonyOS/i.test(ua) ||
-      (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
-    ) {
-      return true;
-    }
-  }
-  return window.innerWidth > 0 && window.innerWidth <= 900;
-}
-
 export function normalizeHexColor(raw: string | null | undefined, fallback = "#2563eb"): string {
   if (typeof raw !== "string") return fallback;
   const clean = raw.trim().replace(/^#/, "");
@@ -205,7 +191,7 @@ export function resolveEffectiveThemeMode(mode: ThemeAppearanceMode): ResolvedTh
 }
 
 export function createDefaultThemePreferences(): ThemePreferencesV2 {
-  const defaultMode: ThemeAppearanceMode = isLikelyMobileViewport() ? "system" : "light";
+  const defaultMode: ThemeAppearanceMode = "light";
   return {
     version: 2,
     mode: defaultMode,

@@ -2769,6 +2769,25 @@ async function tryInvokeCloudCommand<T>(
           ? args.securityPin.trim()
           : null;
       const allowOfficialRelayFallback = Boolean(args.allowOfficialRelayFallback);
+      const sess = loadWebAuthSession();
+      // No KuKu Cloud session (cloud-free build / self-hosted only): reconnect through the
+      // configured self-hosted relay room using the peer code remembered for this host.
+      if (!CLOUD_COMPILED_IN || !sess?.access_token) {
+        const bookmark = (await loadWebBookmarks()).find(
+          (b) => b.host_id === hostId || b.peer_code === targetDeviceId
+        );
+        const roomId = (bookmark?.peer_code || "").trim() || targetDeviceId;
+        const activeRelay = resolveActiveWebSelfHostedRelay(null, loadWebUiPreferences());
+        if (!roomId || !activeRelay || !activeRelay.access_token) {
+          throw new Error("PEER_CONNECT_LOGIN_OR_RELAY_REQUIRED");
+        }
+        return await webInvoke<T>("connect_self_hosted_room_node", {
+          wsUrl: activeRelay.ws_url,
+          roomId,
+          accessToken: activeRelay.access_token,
+          securityPin,
+        }).then((view) => ({ handled: true, value: view }));
+      }
       const view = await openRelayConnectedSession(
         targetDeviceId,
         securityPin,
@@ -3777,7 +3796,9 @@ export async function webInvoke<T>(
 
     case "reset_remote_network_stack": {
       if (typeof args.evictHostId === "string" && args.evictHostId) {
-        await callWorker("disconnect", { hostId: args.evictHostId }).catch(() => {});
+        // Network-layer reset must not look like a user-initiated disconnect, otherwise the
+        // app blacklists the host and never auto-reconnects after a short drop.
+        await callWorker("transport_drop", { hostId: args.evictHostId }).catch(() => {});
       }
       if (CLOUD_COMPILED_IN) {
         ensureSignalSocketConnected();
@@ -4900,6 +4921,32 @@ export async function webInvoke<T>(
         },
         changedLocal: false,
       } as unknown as T;
+
+    case "reconnect_host_via_relay": {
+      // Cloud-free builds never reach the cloud command switch; reconnect the same way a
+      // first-time connect works: through the configured self-hosted relay room.
+      const hostId = String(args.hostId ?? "");
+      const targetDeviceId = hostTargetDeviceMap.get(hostId) ?? hostId;
+      const securityPin =
+        typeof args.securityPin === "string" && args.securityPin.trim()
+          ? args.securityPin.trim()
+          : null;
+      const bookmark = (await loadWebBookmarks()).find(
+        (b) => b.host_id === hostId || b.peer_code === targetDeviceId
+      );
+      const roomId = (bookmark?.peer_code || "").trim() || targetDeviceId;
+      const uiPrefs = loadWebUiPreferences();
+      const activeRelay = resolveActiveWebSelfHostedRelay(null, uiPrefs);
+      if (!roomId || !activeRelay || !activeRelay.access_token) {
+        throw new Error("PEER_CONNECT_LOGIN_OR_RELAY_REQUIRED");
+      }
+      return (await webInvoke<T>("connect_self_hosted_room_node", {
+        wsUrl: activeRelay.ws_url,
+        roomId,
+        accessToken: activeRelay.access_token,
+        securityPin,
+      })) as unknown as T;
+    }
 
     case "upsert_port_mapping_rule":
     case "delete_port_mapping_rule":

@@ -5685,6 +5685,25 @@ export default function App() {
                 !entry.addr.startsWith("ws://") &&
                 !entry.addr.startsWith("wss://")
               ? remoteApi.connectRemoteHost(entry.addr, entry.pin ?? null, false, true)
+              : !forceRelayForHost && entry.addr.includes("/v1/relay/")
+              ? (() => {
+                  // Self-hosted relay URL: reconnect through the same room on the same relay.
+                  const m = entry.addr.match(/^(wss?:\/\/[^/]+)\/v1\/relay\/([^?]+)/i);
+                  if (!m) return Promise.reject(new Error("relay_session_expired"));
+                  const wsUrl = m[1];
+                  const roomId = decodeURIComponent(m[2]);
+                  const relayHit = selfHostedNodesLatestRef.current.find(
+                    (n) =>
+                      n.ws_url.replace(/\/+$/, "") === wsUrl.replace(/\/+$/, "") ||
+                      (n.https_url || "").replace(/\/+$/, "") === wsUrl.replace(/\/+$/, "")
+                  );
+                  return remoteApi.connectSelfHostedRoom(
+                    wsUrl,
+                    roomId,
+                    relayHit?.access_token ?? null,
+                    entry.pin ?? null
+                  );
+                })()
               : Promise.reject(new Error("relay_session_expired"));
           void reconnectPromise
             .then((reconnected) => {
@@ -7006,6 +7025,45 @@ export default function App() {
             }
             if (postDirectAction === "abort_retry") {
               return;
+            }
+          } else if (
+            !forceRelayForHost &&
+            targetHost.addr &&
+            /^wss?:\/\/[^/]+\/v1\/relay\//i.test(targetHost.addr)
+          ) {
+            // Self-hosted relay connection (no cloud mesh in this build): reconnect through the
+            // same relay room instead of waiting for a mesh node that will never exist.
+            const m = targetHost.addr.match(/^(wss?:\/\/[^/]+)\/v1\/relay\/([^?]+)/i);
+            if (m) {
+              const relayWsUrl = m[1];
+              const relayRoom = decodeURIComponent(m[2]);
+              const relayHit = selfHostedNodesLatestRef.current.find(
+                (n) =>
+                  n.ws_url.replace(/\/+$/, "") === relayWsUrl.replace(/\/+$/, "") ||
+                  (n.https_url || "").replace(/\/+$/, "") === relayWsUrl.replace(/\/+$/, "")
+              );
+              reconnectedView = await remoteApi
+                .connectSelfHostedRoom(
+                  relayWsUrl,
+                  relayRoom,
+                  relayHit?.access_token ?? null,
+                  savedPin
+                )
+                .catch(checkHostRejected);
+              const postShAction = resolveReconnectCompletionAction({
+                cancelled,
+                manuallyDisconnected: manualDisconnectIdsRef.current.has(hostId),
+                reconnectedConnected: Boolean(reconnectedView?.connected),
+              });
+              if (postShAction === "disconnect_stale") {
+                if (reconnectedView) {
+                  void remoteApi.disconnectRemoteHost(reconnectedView.host_id).catch(() => {});
+                }
+                return;
+              }
+              if (postShAction === "abort_retry") {
+                return;
+              }
             }
           }
 

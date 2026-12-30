@@ -4894,11 +4894,7 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
                           <span style={{ fontWeight: 600, color: "var(--text-strong)" }}>
                             {statusLabel}
                           </span>
-                          {privateCloud?.node_name && (
-                            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                              · {privateCloud.node_name}
-                            </span>
-                          )}
+
                           {typeof privateCloud?.rtt_ms === "number" && (
                             <span style={{ fontSize: 11, fontWeight: 600, color: "var(--online-text)" }}>
                               {privateCloud.rtt_ms}ms
@@ -4978,25 +4974,14 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
                           )}
                         </div>
                       </div>
-                      {privateCloud?.ws_url && (
-                        <div
-                          style={{
-                            fontSize: 11,
-                            color: "var(--text-muted)",
-                            wordBreak: "break-all",
-                            fontFamily: "ui-monospace, SFMono-Regular, monospace",
-                          }}
-                        >
-                          {privateCloud.ws_url}
-                        </div>
-                      )}
+
                       {isDegraded && privateCloud?.last_error && (
                         <div style={{ fontSize: 11, color: "#ef4444", wordBreak: "break-word" }}>
                           {localizeRemoteError(privateCloud.last_error, t)}
                         </div>
                       )}
                       <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.45 }}>
-                        {isMobileOnly ? t("hosts.mobileControllerOnlyBanner") : t("hosts.selfHostedBookmarkHint")}
+                        {t("hosts.selfHostedPeersHintShort")}
                       </div>
                     </div>
                   );

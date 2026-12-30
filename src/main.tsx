@@ -31,6 +31,56 @@ async function mountApp() {
     typeof window !== "undefined" &&
     new URLSearchParams(search).get("view") === "host-guard";
 
+  // Self-hosted deployment: if the auth service serves a node manifest for the current
+  // account session, seed the local relay list so the app can connect without manual import.
+  if (!isHostGuardView && typeof window !== "undefined") {
+    try {
+      const res = await fetch("/manifest", { credentials: "same-origin", cache: "no-store" });
+      if (res.ok) {
+        const manifest = (await res.json()) as {
+          nodes?: Array<{
+            name?: string;
+            ws_url?: string;
+            access_token?: string;
+            connection_mode?: string;
+          }>;
+        };
+        const first = manifest.nodes?.[0];
+        if (first?.ws_url) {
+          const { loadSelfHostedRelays, saveSelfHostedRelays } = await import(
+            "./web-runtime/webLocalStorage"
+          );
+          const existing = loadSelfHostedRelays();
+          const cleanWs = first.ws_url.trim().replace(/\/+$/, "");
+          const match = existing.find(
+            (n) => (n.ws_url || "").trim().replace(/\/+$/, "") === cleanWs
+          );
+          if (match) {
+            if (first.access_token) match.access_token = first.access_token;
+            saveSelfHostedRelays(existing);
+          } else {
+            saveSelfHostedRelays([
+              ...existing,
+              {
+                id: "sh-manifest-1",
+                name: first.name || cleanWs,
+                ws_url: cleanWs,
+                https_url: cleanWs.replace(/^ws/, "http"),
+                connection_mode: "auto",
+                link_mode: "auto",
+                access_token: first.access_token ?? null,
+                server_pubkey_hex: null,
+                updated_at_ms: Date.now(),
+              } as (typeof existing)[number],
+            ]);
+          }
+        }
+      }
+    } catch {
+      // No manifest (not logged in, or plain cloud-free build): keep whatever is local.
+    }
+  }
+
   if (
     !isHostGuardView &&
     import.meta.env.VITE_KUKU_DEMO === "1" &&

@@ -885,7 +885,7 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
                     }}
                   >
                     {privateCloud?.ws_url
-                      ? `${privateCloud.node_name || t("hosts.privateCloudHeaderLabel")}: ${privateCloud.ws_url}`
+                      ? t("me.privateNetOn")
                       : t("hosts.selfHostedNotConfiguredShort")}
                   </span>
                 </div>
@@ -905,7 +905,7 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
                 )}
               </div>
               <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.45 }}>
-                {t("hosts.selfHostedBookmarkHint")}
+                {t("hosts.selfHostedPeersHintShort")}
               </div>
             </div>
           </div>

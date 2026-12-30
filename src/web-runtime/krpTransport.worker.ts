@@ -1716,6 +1716,13 @@ async function dispatchWorkerRpc(
       return null;
     }
 
+    case "transport_drop": {
+      // Network-layer drop (not user-initiated): emits transport-dropped so the app can retry.
+      const hostId = String(params.hostId ?? "");
+      teardownSession(hostId, false);
+      return null;
+    }
+
     case "disconnect_all": {
       for (const hostId of Array.from(activeSessions.keys())) {
         teardownSession(hostId, true);

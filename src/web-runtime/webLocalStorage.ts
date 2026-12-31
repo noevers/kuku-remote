@@ -37,7 +37,7 @@ declare const __KUKU_CLOUD_ENABLED__: boolean | undefined;
 
 export const DEFAULT_CONTROL_REMOTE_URL =
   typeof __KUKU_CLOUD_ENABLED__ === "undefined" || __KUKU_CLOUD_ENABLED__
-    ? "https://control-remote.kukuvm.com"
+    ? "https://sync.666889.xyz"
     : "";
 
 export const PIONEER_FREE_POLICY: EntitlementPolicy = {

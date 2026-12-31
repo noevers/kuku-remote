@@ -3386,11 +3386,11 @@
     "errEncryptedUseImportBtn": "偵測到加密編碼，請用「匯入編碼」輸入密碼片語解密"
   },
   "relayFallback": {
-    "modalTitle": "自建中繼節點無法連通 — 是否允許本次改走其他中繼？",
+    "modalTitle": "自建中繼無法連線",
     "defaultTargetLabel": "目標被控裝置",
-    "modalDesc": "連線「{target}」時，P2P 直連與您優先指定的自建中繼節點「{relay}」均未能建立連線。為保障私有流量隔離，未經您明確同意不會自動切往外部中繼。是否允許本次工作階段改走官方 / 社群中繼節點？",
-    "e2eeSafetyNote": "提示：即使臨時改走官方或社群中繼，遠控音視訊與鍵鼠控制流依然全程保持端對端加密（E2EE），中繼節點無法解密任何工作階段內容。",
-    "approveOnceBtn": "同意並改走其他中繼節點（僅本次）",
+    "modalDesc": "自建中繼節點不可達，請檢查節點位址與存取金鑰。本版本不會改走官方或社群中繼。",
+    "e2eeSafetyNote": "請確認自建中繼線上且存取金鑰正確。",
+    "approveOnceBtn": "關閉",
     "openSettingsBtn": "檢查自建節點設定"
   },
   "networkProxy": {

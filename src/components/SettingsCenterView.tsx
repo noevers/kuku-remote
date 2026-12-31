@@ -678,9 +678,6 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
     locales,
     theme,
     setTheme,
-    officialNodes,
-    selectedOfficialNodeId,
-    setSelectedOfficialNodeId,
     onRefreshOfficialNodes,
     selfHostedNodes,
     selectedSelfHostedId,
@@ -1048,7 +1045,6 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
   const [savingNetOverride, setSavingNetOverride] = useState(false);
   const [netOverrideOpen, setNetOverrideOpen] = useState(false);
   const [syncingNetProfile, setSyncingNetProfile] = useState(false);
-  const [preferOfficialRelayOnly, setPreferOfficialRelayOnly] = useState(false);
   const [connectionRouteMode, setConnectionRouteMode] = useState<ConnectionRouteMode>("p2p_first");
   const [relayTransportMode, setRelayTransportMode] = useState<RelayTransportMode>("auto");
   const [relayDisableDscp, setRelayDisableDscp] = useState(false);
@@ -1211,7 +1207,6 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
 
   const applyUiPrefsToState = useCallback((prefs?: UiPreferencesView | null) => {
     if (!prefs) return;
-    setPreferOfficialRelayOnly(Boolean(prefs.prefer_official_relay_only));
     setConnectionRouteMode(
       prefs.connection_route_mode === "force_relay" ? "force_relay" : "p2p_first"
     );
@@ -1357,11 +1352,6 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
     );
     setEnableLocalUpnpDraft(Boolean(agentHostStatus.enable_local_upnp));
   }, [agentHostStatus, p2pDirty]);
-
-  const handleTogglePreferOfficialRelayOnly = useCallback((next: boolean) => {
-    setPreferOfficialRelayOnly(next);
-    void remoteApi.syncUiPreferences(null, null, next).catch(() => {});
-  }, []);
 
   const handleSaveRouteAndRelayPrefs = useCallback(
     async (patch: {
@@ -5309,10 +5299,6 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
                                     value: sh.id,
                                     label: sh.name,
                                   })),
-                                  {
-                                    value: OFFICIAL_RELAY_OVERRIDE_ID,
-                                    label: t("hosts.selfHostedOfficialOverrideOpt"),
-                                  },
                                 ]
                           }
                         />
@@ -5725,100 +5711,7 @@ export function SettingsCenterView(props: SettingsCenterViewProps) {
                   );
                 })()}
 
-                {cloudEnabled && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 4,
-                    paddingTop: 6,
-                    borderTop: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                    {t("hosts.officialNodeSelectLabel")}
-                  </span>
-                  <KrSelect
-                    className="kr-input"
-                    ariaLabel={t("hosts.officialNodeSelectLabel")}
-                    value={selectedOfficialNodeId}
-                    onChange={(val) => setSelectedOfficialNodeId(val)}
-                    onOpen={() => onRefreshOfficialNodes?.()}
-                    options={[
-                      { value: "", label: t("hosts.officialNodeAuto") },
-                      ...officialNodes.map((node) => {
-                        const protoTag = node.supports_http_tunnel
-                          ? "WSS + HTTPS"
-                          : node.ws_url.toLowerCase().startsWith("wss://")
-                            ? "WSS"
-                            : "WS";
-                        return {
-                          value: node.node_id,
-                          label: `${node.display_name} (${node.region}) · ${protoTag}`,
-                        };
-                      }),
-                    ]}
-                  />
-                  {isWebControllerRuntime() && officialNodes.length === 0 && (
-                    <span style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.45 }}>
-                      {t("hosts.officialNodeWebBuiltinHint")}
-                    </span>
-                  )}
-                  {selectedOfficialNodeId &&
-                    (() => {
-                      const pickedOfficial = officialNodes.find(
-                        (n) => n.node_id === selectedOfficialNodeId
-                      );
-                      if (!pickedOfficial) return null;
-                      const httpsEndpoint =
-                        pickedOfficial.https_url ??
-                        (pickedOfficial.ws_url.toLowerCase().startsWith("wss://")
-                          ? `https://${pickedOfficial.ws_url.slice("wss://".length)}`
-                          : null);
-                      return (
-                        <div
-                          style={{
-                            fontSize: 11.5,
-                            color: "var(--text-secondary)",
-                            wordBreak: "break-all",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 2,
-                          }}
-                        >
-                          <span>WS: {pickedOfficial.ws_url}</span>
-                          {httpsEndpoint && <span>HTTPS: {httpsEndpoint}</span>}
-                        </div>
-                      );
-                    })()}
-                </div>
-                )}
 
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    marginTop: 4,
-                    paddingTop: 8,
-                    borderTop: "1px solid var(--border-subtle)",
-                    cursor: "pointer",
-                  }}
-                >
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>
-                      {t("hosts.preferOfficialRelayTitle")}
-                    </span>
-                    <span style={{ fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.45 }}>
-                      {t("hosts.preferOfficialRelayDesc")}
-                    </span>
-                  </span>
-                  <Switch
-                    checked={preferOfficialRelayOnly}
-                    onCheckedChange={(checked) => handleTogglePreferOfficialRelayOnly(checked)}
-                  />
-                </label>
               </Card>
               </SettingsDisclosure>
 

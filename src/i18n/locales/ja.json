@@ -3386,12 +3386,12 @@
     "errEncryptedUseImportBtn": "暗号化コードのため「コード読込」をご利用ください"
   },
   "relayFallback": {
-    "modalTitle": "自社中継に到達不可 — 今回のみ代替中継を許可しますか？",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "リモートデバイス",
-    "modalDesc": "P2Pと自社中継「{relay}」で「{target}」へ到達できませんでした。今回のみ公式/コミュニティ中継へのフォールバックを許可しますか？",
-    "e2eeSafetyNote": "公式・コミュニティ中継でも完全E2EEが維持され、中身は復号できません。",
-    "approveOnceBtn": "代替中継を許可（今回のみ）",
-    "openSettingsBtn": "自社ノード設定を確認"
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
+    "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {
     "title": "ネットワークプロキシ",

@@ -3386,12 +3386,12 @@
     "errEncryptedUseImportBtn": "Code chiffré — utilisez Importer code"
   },
   "relayFallback": {
-    "modalTitle": "Relais privé injoignable — autoriser un repli ?",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "l’appareil distant",
-    "modalDesc": "Le P2P et « {relay} » ne joignent pas « {target} ». Autoriser le relais officiel/communautaire pour cette session ?",
-    "e2eeSafetyNote": "Les relais officiels et communautaires restent strictement E2EE.",
-    "approveOnceBtn": "Autoriser le repli (cette session)",
-    "openSettingsBtn": "Vérifier le relais privé"
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
+    "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {
     "title": "Proxy réseau",

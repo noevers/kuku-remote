@@ -3385,11 +3385,11 @@
     "errEncryptedUseImportBtn": "Encrypted code detected — use Import Code to decrypt"
   },
   "relayFallback": {
-    "modalTitle": "Self-Hosted Relay Unreachable — Allow Fallback Relay for This Session?",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "the remote device",
-    "modalDesc": "Direct P2P and your prioritized self-hosted relay \"{relay}\" could not reach \"{target}\". To protect your private routing preference, KuKu Remote never falls back silently. Allow falling back to official/community relay nodes for this session?",
-    "e2eeSafetyNote": "Note: Official and community relays remain strictly end-to-end encrypted (E2EE) — relay nodes cannot decrypt your screen or input stream.",
-    "approveOnceBtn": "Allow Fallback to Other Relays (This Session Only)",
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
     "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {

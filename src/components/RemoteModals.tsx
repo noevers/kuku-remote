@@ -176,9 +176,6 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
     setPinInput,
     connecting,
     scanning,
-    officialNodes,
-    selectedOfficialNodeId,
-    setSelectedOfficialNodeId,
     selfHostedNodes,
     selectedSelfHostedId,
     setSelectedSelfHostedId,
@@ -1040,23 +1037,6 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
                 <span>▾</span>
               </summary>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                {effectiveCloudEnabled && officialNodes.length > 0 && (
-                  <KrSelect
-                    className="kr-input"
-                    ariaLabel={t("hosts.officialNodeSelectLabel")}
-                    value={selectedOfficialNodeId}
-                    onChange={(val) => setSelectedOfficialNodeId(val)}
-                    options={[
-                      { value: "", label: t("hosts.officialNodeAuto") },
-                      ...officialNodes.map((node) => ({
-                        value: node.node_id,
-                        label: `${node.display_name} (${node.region}) · ${
-                          node.supports_http_tunnel ? "WSS + HTTPS" : "WSS"
-                        }`,
-                      })),
-                    ]}
-                  />
-                )}
                 <KrSelect
                   className="kr-input"
                   ariaLabel={t("hosts.selfHostedSelectLabel")}
@@ -1084,10 +1064,6 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
                                 : sh.ws_url
                             })`,
                           })),
-                          {
-                            value: OFFICIAL_RELAY_OVERRIDE_ID,
-                            label: t("hosts.selfHostedOfficialOverrideOpt"),
-                          },
                         ]
                   }
                 />

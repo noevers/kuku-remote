@@ -3386,12 +3386,12 @@
     "errEncryptedUseImportBtn": "Código criptografado detectado — use Importar código"
   },
   "relayFallback": {
-    "modalTitle": "Relay próprio inacessível — permitir fallback nesta sessão?",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "o dispositivo remoto",
-    "modalDesc": "O P2P direto e seu relay próprio prioritário \"{relay}\" não alcançaram \"{target}\". Para proteger sua preferência privada, o KuKu Remote nunca faz fallback em silêncio. Permitir relays oficiais/comunitários apenas nesta sessão?",
-    "e2eeSafetyNote": "Nota: relays oficiais e comunitários seguem estritamente criptografados ponta a ponta (E2EE) — nenhum nó pode ler sua tela ou entrada.",
-    "approveOnceBtn": "Permitir outros relays (só esta sessão)",
-    "openSettingsBtn": "Verificar ajustes do nó"
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
+    "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {
     "title": "Proxy de rede",

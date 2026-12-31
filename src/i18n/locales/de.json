@@ -3386,12 +3386,12 @@
     "errEncryptedUseImportBtn": "Verschlüsselter Code — ‚Import‘ nutzen"
   },
   "relayFallback": {
-    "modalTitle": "Eigenes Relay nicht erreichbar — Fallback erlauben?",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "das Zielgerät",
-    "modalDesc": "Direktes P2P und Relay „{relay}“ erreichten „{target}“ nicht. Fallback auf offizielles/Community-Relay für diese Sitzung erlauben?",
-    "e2eeSafetyNote": "Hinweis: Auch offizielle/Community-Relays bleiben voll Ende-zu-Ende verschlüsselt.",
-    "approveOnceBtn": "Fallback erlauben (nur diese Sitzung)",
-    "openSettingsBtn": "Relay-Optionen prüfen"
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
+    "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {
     "title": "Netzwerkproxy",

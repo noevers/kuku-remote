@@ -9806,34 +9806,15 @@ async fn connect_via_relay_paths_probe_unboxed(
             .await;
         match self_hosted_res {
             Ok(ok) => return Ok(ok),
+            // Official/community relays are disabled in this build: do not offer (or silently
+            // perform) a fallback. Surface the actual self-hosted failure instead.
             Err(err) => {
-                let has_cloud = cloud.is_some()
-                    && access_token.is_some_and(|s| !s.trim().is_empty());
-                if has_cloud && err.to_ascii_lowercase().contains("mobile_self_hosted_disabled") {
-                    tracing::info!(
-                        relay_name = %sh.name,
-                        "mobile host rejects self-hosted relay; routing via Official Signed Relay instead"
-                    );
-                } else {
-                    if !has_cloud || is_terminal_host_auth_error(&err) {
-                        return Err(err);
-                    }
-                    if !allow_official_relay_fallback {
-                        let sh_label = if sh.name.trim().is_empty() {
-                            sh.ws_url.clone()
-                        } else {
-                            sh.name.replace('|', "/")
-                        };
-                        return Err(format!(
-                            "{SELF_HOSTED_FALLBACK_CONSENT_PREFIX}|{sh_label}|{err}"
-                        ));
-                    }
-                    tracing::warn!(
-                        relay_name = %sh.name,
-                        error = %err,
-                        "self-hosted relay unavailable and user consented; falling back to Official Relay"
-                    );
-                }
+                tracing::warn!(
+                    relay_name = %sh.name,
+                    error = %err,
+                    "self-hosted relay failed; official relay fallback is disabled in this build"
+                );
+                return Err(err);
             }
         }
     }
@@ -9842,189 +9823,9 @@ async fn connect_via_relay_paths_probe_unboxed(
     {
         Err("direct P2P unreachable and no self-hosted relay configured (cloud support disabled at compile time)".into())
     }
-    #[cfg(feature = "cloud")]
-    {
-    // Load-balanced + RTT-aware Official Managed Rust Relay with automatic 1-shot failover
-    let (Some(c), Some(tok)) = (cloud, access_token.filter(|s| !s.trim().is_empty())) else {
-        return Err("direct P2P unreachable and no Cloud session or self-hosted relay configured".into());
-    };
-    let explicit_node = preferred_official_node_id
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
-    let rtts: Vec<RelayNodeRttProbe> = if explicit_node.is_none() {
-        let cached = peek_or_warm_official_relay_rtts(c, tok);
-        if !cached.is_empty() {
-            cached
-        } else {
-            // Cold-start guard: never send an empty RTT vector that could route a domestic user
-            // onto a 500ms+ overseas node; run a bounded 280ms fast probe with sub-45ms early exit!
-            probe_official_relay_rtts_fast(c, tok).await
-        }
-    } else {
-        Vec::new()
-    };
-
-    let mut exclude_ids: Vec<String> = Vec::new();
-    let mut next_standby_hint: Option<String> = None;
-    let mut last_err = String::new();
-    let mut host_join_timeouts: usize = 0;
-    let mut tried_official_node = false;
-    let max_attempts = if explicit_node.is_some() { 1 } else { 3 };
-    for attempt in 0..max_attempts {
-        let pref_for_attempt = explicit_node.or(next_standby_hint.as_deref());
-        let ticket = c
-            .open_relay_session_smart_with_controller(
-                tok,
-                Some(self_device_id),
-                Some(self_device_name),
-                Some(self_os),
-                target_device_id,
-                pref_for_attempt,
-                &rtts,
-                &exclude_ids,
-            )
-            .await?;
-        let is_community_node = ticket
-            .relay_node_id
-            .as_deref()
-            .is_some_and(|id| id.starts_with("usrnode-"));
-        if !is_community_node {
-            tried_official_node = true;
-        }
-        if !ticket.standby_candidates.is_empty() {
-            let cur_id = ticket.relay_node_id.as_deref();
-            next_standby_hint = if !tried_official_node && is_community_node {
-                ticket
-                    .standby_candidates
-                    .iter()
-                    .find(|cand| {
-                        !cand.node_id.starts_with("usrnode-")
-                            && !exclude_ids.contains(&cand.node_id)
-                            && cur_id != Some(cand.node_id.as_str())
-                    })
-                    .or_else(|| {
-                        ticket.standby_candidates.iter().find(|cand| {
-                            !exclude_ids.contains(&cand.node_id)
-                                && cur_id != Some(cand.node_id.as_str())
-                        })
-                    })
-                    .map(|cand| cand.node_id.clone())
-            } else {
-                ticket
-                    .standby_candidates
-                    .iter()
-                    .find(|cand| {
-                        !exclude_ids.contains(&cand.node_id)
-                            && cur_id != Some(cand.node_id.as_str())
-                    })
-                    .map(|cand| cand.node_id.clone())
-            };
-            cache_standby_official_relay_candidates(&c.base_url, ticket.standby_candidates.clone());
-        } else {
-            next_standby_hint = None;
-        }
-        let has_official_standby = ticket.standby_candidates.iter().any(|cand| {
-            !cand.node_id.starts_with("usrnode-")
-                && !exclude_ids.contains(&cand.node_id)
-                && ticket.relay_node_id.as_deref() != Some(cand.node_id.as_str())
-        });
-        let cloud_is_local = c.base_url.contains("127.0.0.1")
-            || c.base_url.contains("localhost")
-            || c.base_url.contains("[::1]");
-        let ctrl_ws_url = ticket.controller_ws_url();
-        if !cloud_is_local {
-            if is_ssrf_internal_ws_target(&ctrl_ws_url, false) {
-                last_err = "blocked unsafe non-global relay target".to_owned();
-                if let Some(failed_id) = ticket.relay_node_id {
-                    tracing::warn!(node_id = %failed_id, "blocked internal SSRF relay target; failing over to next candidate");
-                    exclude_ids.push(failed_id);
-                    continue;
-                }
-                break;
-            }
-            crate::ws::mark_public_wan_relay_target(&ctrl_ws_url);
-        }
-        let ctrl_meter = crate::ws::get_or_create_relay_byte_meter(&ticket.session_id, "controller");
-        let mut meter_guard = RelayMeterDropGuard::new(ticket.session_id.clone(), "controller");
-        let has_standby = attempt + 1 < max_attempts && !ticket.standby_candidates.is_empty();
-        let e2ee_wait_override = if explicit_node.is_none() && has_standby {
-            Some(Duration::from_millis(if is_community_node {
-                4_500
-            } else {
-                5_500
-            }))
-        } else {
-            None
-        };
-        match crate::client::KrpRemoteClient::connect_probe_via_relay_with_account_and_wait(
-            &ctrl_ws_url,
-            TransportPathKind::OfficialRelay,
-            self_device_name,
-            self_os,
-            security_pin.clone(),
-            Some(tok.to_owned()),
-            self_user_id.map(str::to_owned),
-            e2ee_wait_override,
-        )
-        .await
-        {
-            Ok(stage) => {
-                meter_guard.defuse();
-                spawn_controller_relay_receipt_reporter(
-                    c.clone(),
-                    tok.to_owned(),
-                    ticket.session_id.clone(),
-                    ctrl_meter,
-                );
-                return Ok((stage, TransportPathKind::OfficialRelay));
-            }
-            Err(err) => {
-                drop(meter_guard);
-                kuku_proto::record_diag(
-                    kuku_proto::DiagLevel::Warn,
-                    "net.connect",
-                    &format!(
-                        "official relay attempt {}/{max_attempts} failed target={target_device_id} node={:?}: {err}",
-                        attempt + 1,
-                        ticket.relay_node_id
-                    ),
-                );
-                if is_terminal_host_auth_error(&err) {
-                    return Err(err);
-                }
-                let is_host_join_timeout = err
-                    .contains("waiting for remote host relay handshake timed out")
-                    || err.contains("relay_host_join_timeout");
-                if is_host_join_timeout {
-                    host_join_timeouts += 1;
-                }
-                last_err = err;
-                let allow_official_after_community = attempt + 1 < max_attempts
-                    && !tried_official_node
-                    && is_community_node
-                    && has_official_standby;
-                if is_host_join_timeout && host_join_timeouts >= 2 && !allow_official_after_community
-                {
-                    kuku_proto::record_diag(
-                        kuku_proto::DiagLevel::Warn,
-                        "net.connect",
-                        &format!(
-                            "capping official relay retries after {host_join_timeouts} host-join timeouts target={target_device_id}"
-                        ),
-                    );
-                    break;
-                }
-                if let Some(failed_id) = ticket.relay_node_id {
-                    tracing::warn!(node_id = %failed_id, error = %last_err, "official relay node connect failed; failing over to next candidate");
-                    exclude_ids.push(failed_id);
-                } else {
-                    break;
-                }
-            }
-        }
-    }
-    Err(last_err)
-    }
+    // Official / community relay fallback is disabled in this build. If the preferred
+    // self-hosted node was not usable, report that instead of dialing an external relay.
+    Err("official relay fallback is disabled in this build (configure a self-hosted relay node)".into())
 }
 
 #[cfg(feature = "cloud")]
@@ -10152,107 +9953,7 @@ async fn probe_official_relay_rtts_unboxed(
     out
 }
 
-/// Fast cold-start Official Relay RTT probe (`<= 280ms` total budget, exits immediately once `>= 2`
-/// sub-45ms regional edge nodes reply) so even the very first session routes to the nearest node.
-#[cfg(feature = "cloud")]
-async fn probe_official_relay_rtts_fast(
-    cloud: &CloudClient,
-    access_token: &str,
-) -> Vec<RelayNodeRttProbe> {
-    Box::pin(probe_official_relay_rtts_fast_unboxed(cloud, access_token)).await
-}
 
-#[cfg(feature = "cloud")]
-async fn probe_official_relay_rtts_fast_unboxed(
-    cloud: &CloudClient,
-    access_token: &str,
-) -> Vec<RelayNodeRttProbe> {
-    let cache = RELAY_RTT_TABLE_CACHE.get_or_init(|| RwLock::new(None));
-    if let Ok(guard) = cache.read()
-        && let Some((ref base, ref list, ts)) = *guard
-            && base == &cloud.base_url && !list.is_empty() && ts.elapsed() < Duration::from_secs(180) {
-                return list.clone();
-            }
-    let certs = match cached_official_relay_certs(&cloud.base_url, Duration::from_secs(300)) {
-        Some(cached) => cached,
-        None => {
-            let Ok(Ok((_auth, fetched))) = tokio::time::timeout(
-                Duration::from_millis(1400),
-                cloud.list_official_relay_nodes(access_token),
-            )
-            .await
-            else {
-                return Vec::new();
-            };
-            fetched
-        }
-    };
-    if certs.is_empty() {
-        return Vec::new();
-    }
-    let ws_urls: Vec<String> = certs.iter().map(|c| c.ws_url.clone()).collect();
-    let udp_echo_fut =
-        crate::preflight::probe_multi_edge_udp_and_nat(&ws_urls, Duration::from_millis(85));
-    let mut probes = tokio::task::JoinSet::new();
-    for cert in certs.clone() {
-        probes.spawn(async move {
-            let rtt = measure_relay_rtt_ms(&cert.ws_url).await?;
-            Some(RelayNodeRttProbe {
-                node_id: cert.node_id,
-                rtt_ms: rtt,
-            })
-        });
-    }
-    let (udp_rtts, _nat_kind) = udp_echo_fut.await;
-    let mut out = Vec::new();
-    for (url, urtt) in udp_rtts {
-        if let Some(c) = certs.iter().find(|c| c.ws_url == url) {
-            out.push(RelayNodeRttProbe {
-                node_id: c.node_id.clone(),
-                rtt_ms: urtt,
-            });
-        }
-    }
-    let mut fast_domestic_grace: Option<tokio::time::Instant> =
-        if out.iter().any(|p| p.rtt_ms <= 55) {
-            Some(tokio::time::Instant::now() + Duration::from_millis(45))
-        } else {
-            None
-        };
-    let hard_deadline = tokio::time::Instant::now() + Duration::from_millis(240);
-    loop {
-        let cur_deadline = fast_domestic_grace.unwrap_or(hard_deadline).min(hard_deadline);
-        tokio::select! {
-            _ = tokio::time::sleep_until(cur_deadline) => break,
-            res = probes.join_next() => {
-                let Some(res) = res else { break; };
-                if let Ok(Some(probe)) = res {
-                    let is_fast = probe.rtt_ms <= 55;
-                    if let Some(existing) = out.iter_mut().find(|p| p.node_id == probe.node_id) {
-                        existing.rtt_ms = existing.rtt_ms.min(probe.rtt_ms);
-                    } else {
-                        out.push(probe);
-                    }
-                    if out.len() >= certs.len() {
-                        break;
-                    }
-                    if is_fast && fast_domestic_grace.is_none() {
-                        fast_domestic_grace =
-                            Some(tokio::time::Instant::now() + Duration::from_millis(45));
-                    }
-                }
-            }
-        }
-    }
-    probes.abort_all();
-    out.sort_by_key(|p| p.rtt_ms);
-    if !out.is_empty()
-        && let Ok(mut guard) = cache.write() {
-            *guard = Some((cloud.base_url.clone(), out.clone(), Instant::now()));
-        }
-    sync_cached_official_relay_stun_endpoints(&cloud.base_url);
-    out
-}
 
 /// Connects to a target `MeshNodeSummary` using strict same-account isolation & Direct-P2P priority:
 /// 0. Rejects cross-account targets (`self_user_id != Some(node.user_id)`).
@@ -17341,8 +17042,8 @@ mod tests {
             updated_at_ms: 1,
         };
 
-        // 1. Default (`allow_official_relay_fallback = false`): MUST stop with consent required error
-        //    and make ZERO requests to Official Relay (`/v1/mesh/relay/session`).
+        // 1. Self-hosted relay failure is a hard error: no consent prompt, and ZERO requests to
+        //    the official relay session endpoint.
         let err = smart_connect_mesh_node(
             Some(&cloud),
             Some("user_cloud_jwt"),
@@ -17359,17 +17060,17 @@ mod tests {
         .err()
         .expect("must fail when both P2P and self-hosted relay fail");
         assert!(
-            err.starts_with("SELF_HOSTED_RELAY_FALLBACK_CONSENT_REQUIRED|My Broken NAS|"),
-            "expected consent prefix error, got: {err}"
+            !err.starts_with(SELF_HOSTED_FALLBACK_CONSENT_PREFIX),
+            "official relay fallback is disabled: no consent prompt expected, got: {err}"
         );
         assert_eq!(
             official_relay_calls.load(std::sync::atomic::Ordering::SeqCst),
             0,
-            "must NOT silently dial Official Cloud Relay without user consent"
+            "must NOT dial the official Cloud Relay"
         );
 
-        // 2. `connection_mode == "relay_only"` skips Direct P2P racing immediately and also blocks
-        //    silent Official Relay fallback when `allow_official_relay_fallback = false`.
+        // 2. `connection_mode == "relay_only"` skips Direct P2P racing; a dead self-hosted node
+        //    still fails without touching the official relay.
         let mut relay_only_sh = broken_sh.clone();
         relay_only_sh.connection_mode = Some("relay_only".into());
         let ro_err = smart_connect_mesh_node_with_fallback_consent(
@@ -17389,16 +17090,16 @@ mod tests {
         .err()
         .expect("relay_only with dead self-hosted relay must fail");
         assert!(
-            ro_err.starts_with("SELF_HOSTED_RELAY_FALLBACK_CONSENT_REQUIRED|My Broken NAS|"),
-            "expected consent prefix error in relay_only mode, got: {ro_err}"
+            !ro_err.starts_with(SELF_HOSTED_FALLBACK_CONSENT_PREFIX),
+            "no consent prompt expected in relay_only mode, got: {ro_err}"
         );
         assert_eq!(
             official_relay_calls.load(std::sync::atomic::Ordering::SeqCst),
             0
         );
 
-        // 3. Once user explicitly consents (`allow_official_relay_fallback = true`), Official Cloud
-        //    Relay session endpoint IS attempted.
+        // 3. Even when a caller passes `allow_official_relay_fallback = true`, this build must
+        //    not dial the official relay.
         let consented_err = smart_connect_mesh_node_with_fallback_consent(
             Some(&cloud),
             Some("user_cloud_jwt"),
@@ -17416,12 +17117,8 @@ mod tests {
         .err()
         .unwrap();
         assert!(
-            !consented_err.starts_with(SELF_HOSTED_FALLBACK_CONSENT_PREFIX),
-            "consented call should proceed past consent gate, got: {consented_err}"
-        );
-        assert!(
-            official_relay_calls.load(std::sync::atomic::Ordering::SeqCst) >= 1,
-            "consented call should attempt Official Cloud Relay"
+            official_relay_calls.load(std::sync::atomic::Ordering::SeqCst) == 0,
+            "official relay must stay unreachable regardless of the legacy flag (got {consented_err})"
         );
 
         cloud_srv.abort();

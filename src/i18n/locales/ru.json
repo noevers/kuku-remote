@@ -3386,12 +3386,12 @@
     "errEncryptedUseImportBtn": "Код зашифрован — нажмите «Импорт кода»"
   },
   "relayFallback": {
-    "modalTitle": "Свой узел недоступен — разрешить резервный?",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "удалённое устройство",
-    "modalDesc": "P2P и ваш узел «{relay}» не достигли «{target}». Разрешить резервный официальный/сообщества на эту сессию?",
-    "e2eeSafetyNote": "Резервные узлы также используют полное шифрование E2EE.",
-    "approveOnceBtn": "Разрешить на эту сессию",
-    "openSettingsBtn": "Настройки узлов"
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
+    "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {
     "title": "Сетевой прокси",

@@ -3386,12 +3386,12 @@
     "errEncryptedUseImportBtn": "Código cifrado — usa Importar"
   },
   "relayFallback": {
-    "modalTitle": "Relé propio inaccesible — ¿Usar respaldo?",
+    "modalTitle": "Self-Hosted Relay Unreachable",
     "defaultTargetLabel": "el equipo remoto",
-    "modalDesc": "Ni P2P ni tu relé «{relay}» alcanzaron «{target}». ¿Permitir respaldo por relés oficiales/comunitarios solo en esta sesión?",
-    "e2eeSafetyNote": "Los relés oficiales y comunitarios siguen con E2EE completo.",
-    "approveOnceBtn": "Permitir solo esta sesión",
-    "openSettingsBtn": "Ver ajustes de relé"
+    "modalDesc": "The self-hosted relay is unreachable. Check the node address and access key. This build never falls back to official or community relays.",
+    "e2eeSafetyNote": "Make sure the self-hosted relay is online and the access key is correct.",
+    "approveOnceBtn": "Close",
+    "openSettingsBtn": "Check Self-Hosted Node Settings"
   },
   "networkProxy": {
     "title": "Proxy de red",

@@ -76,7 +76,6 @@ import type {
 } from "../types/remote";
 import {
   resolveStreamQualityWire,
-  SELF_HOSTED_FALLBACK_CONSENT_PREFIX,
 } from "../types/remote.ts";
 import {
   buildSelfHostedBridgeHostRelayUrl,
@@ -484,9 +483,7 @@ let cachedMeshNodes: MeshNodeSummary[] = [];
 
 const OFFICIAL_DEFAULT_CLOUD_ORIGINS = CLOUD_COMPILED_IN
   ? new Set([
-      "https://api.kukuvm.com",
-      "https://cloud.kukuvm.com",
-      "https://control-remote.kukuvm.com",
+      "https://sync.666889.xyz",
     ])
   : new Set<string>();
 
@@ -996,17 +993,6 @@ async function getControllerPubkeyHex(): Promise<string> {
 // 5. Connection Broker (`require_wss: true` Official Relay & Self-Hosted WSS)
 // =============================================================================
 
-interface RelaySessionTicketDto {
-  session_id: string;
-  target_device_id: string;
-  relay_ws_url: string;
-  relay_https_url?: string | null;
-  controller_token: string;
-  policy: EntitlementPolicy;
-  relay_node_id?: string | null;
-  max_parallel_lanes?: number | null;
-}
-
 interface RelayNodeCapabilityMeta {
   https_url?: string | null;
   supports_http_tunnel?: boolean;
@@ -1016,11 +1002,6 @@ interface RelayNodeCapabilityMeta {
 }
 
 let cachedOfficialRelayNodes: OfficialRelayNodeCert[] = [];
-let cachedRelayRttProbes: {
-  atMs: number;
-  probes: Array<{ node_id: string; rtt_ms: number }>;
-} | null = null;
-
 function isBlockedSelfHostedRelayHostname(host: string): "official" | "imds" | null {
   const clean = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
   if (!clean) return null;
@@ -1145,58 +1126,6 @@ async function fetchOfficialRelayNodesWithCaps(
   return filtered;
 }
 
-async function probeOfficialRelayRtts(
-  cloudBaseUrl: string,
-  accessToken: string
-): Promise<Array<{ node_id: string; rtt_ms: number }>> {
-  const now = Date.now();
-  if (cachedRelayRttProbes && now - cachedRelayRttProbes.atMs < 30_000) {
-    return cachedRelayRttProbes.probes;
-  }
-  let nodes = cachedOfficialRelayNodes;
-  if (nodes.length === 0) {
-    try {
-      nodes = await fetchOfficialRelayNodesWithCaps(cloudBaseUrl, accessToken);
-    } catch {
-      return [];
-    }
-  }
-  const candidates = nodes.slice(0, 6);
-  const results = await Promise.all(
-    candidates.map(async (node) => {
-      const httpOrigin =
-        node.https_url ??
-        node.ws_url
-          .trim()
-          .replace(/\/+$/, "")
-          .replace(/^wss:\/\//i, "https://")
-          .replace(/^ws:\/\//i, "http://");
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 1400);
-      const t0 = performance.now();
-      try {
-        const resp = await fetch(`${httpOrigin}/v1/diag/ping?ts=${Date.now()}`, {
-          method: "GET",
-          cache: "no-store",
-          signal: ctrl.signal,
-        });
-        if (!resp.ok) return null;
-        const rtt = Math.max(1, Math.round(performance.now() - t0));
-        return { node_id: node.node_id, rtt_ms: rtt };
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timer);
-      }
-    })
-  );
-  const probes = results.filter(
-    (x): x is { node_id: string; rtt_ms: number } => x !== null
-  );
-  cachedRelayRttProbes = { atMs: now, probes };
-  return probes;
-}
-
 async function notifySelfHostedRelayBridge(
   cloudBaseUrl: string,
   accessToken: string,
@@ -1254,9 +1183,9 @@ function resolveActiveWebSelfHostedRelay(
 async function openRelayConnectedSession(
   targetDeviceId: string,
   securityPin: string | null,
-  preferredOfficialNodeId: string | null,
+  _preferredOfficialNodeId: string | null,
   selfHostedRelayId: string | null,
-  allowOfficialRelayFallback = false,
+  _allowOfficialRelayFallback = false,
   skipSelfHosted = false
 ): Promise<ConnectedHostView> {
   const sess = loadWebAuthSession();
@@ -1351,146 +1280,23 @@ async function openRelayConnectedSession(
       if (isNonFallbackError) {
         throw shErr;
       }
-      if (!allowOfficialRelayFallback) {
-        pushWebDiag(
-          "WARN",
-          `Self-hosted relay '${shNode.name}' failed (${errMsg}); requesting explicit user consent before official relay fallback`
-        );
-        throw new Error(
-          `${SELF_HOSTED_FALLBACK_CONSENT_PREFIX}|${shNode.name}|${errMsg}`
-        );
-      }
+      // This build never falls back to official/community relays: the self-hosted node is the
+      // only relay path, so surface the real failure instead of offering a third-party fallback.
       pushWebDiag(
         "WARN",
-        `Self-hosted relay '${shNode.name}' failed (${errMsg}); user consented to official relay fallback`
+        `Self-hosted relay '${shNode.name}' failed (${errMsg}); no fallback relay is configured`
       );
+      throw new Error(`SELF_HOSTED_RELAY_UNAVAILABLE: ${errMsg}`);
     }
   }
 
-  const nodeRtts = await probeOfficialRelayRtts(
-    sess.cloud_base_url,
-    sess.access_token
-  ).catch(() => []);
-
-  const dialCloudRelayAttempt = async (
-    forceHttpTunnel: boolean,
-    wireMode: "auto" | "https_stream" | "https_poll"
-  ): Promise<{
-    view: ConnectedHostView;
-    hostIdentityPubkeyHex: string | null;
-    reconnectTicket: string | null;
-    activeTransportLabel?: string;
-  }> => {
-    const ticket = await cloudFetchJson<RelaySessionTicketDto>(
-      `${sess.cloud_base_url}/v1/mesh/relay/session`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          target_device_id: targetDeviceId,
-          controller_device_id: dev.device_id,
-          controller_device_name: dev.device_name,
-          controller_os: "web",
-          preferred_relay_node_id: preferredOfficialNodeId || undefined,
-          node_rtts: nodeRtts.length > 0 ? nodeRtts : undefined,
-          official_only: uiPrefs.prefer_official_relay_only,
-          require_wss:
-            typeof window !== "undefined" ? window.location.protocol === "https:" : true,
-          force_http_tunnel: forceHttpTunnel,
-        }),
-      },
-      sess.access_token
-    );
-
-    const primaryBaseUrl =
-      wireMode !== "auto" && ticket.relay_https_url
-        ? ticket.relay_https_url
-        : ticket.relay_ws_url;
-    const sep = primaryBaseUrl.includes("?") ? "&" : "?";
-    const fullRelayUrl = `${primaryBaseUrl}${sep}role=controller&token=${encodeURIComponent(
-      ticket.controller_token
-    )}`;
-    const maxLanes = Math.min(
-      4,
-      Math.max(1, ticket.max_parallel_lanes ?? (ticket.relay_node_id ? 4 : 1))
-    );
-
-    return callWorker<{
-      view: ConnectedHostView;
-      hostIdentityPubkeyHex: string | null;
-      reconnectTicket: string | null;
-      activeTransportLabel?: string;
-    }>("connect", {
-      attemptId: crypto.randomUUID(),
-      wsUrl: fullRelayUrl,
-      viaRelay: true,
-      transportKind: "official_relay" satisfies TransportPathKind,
-      expectedHostId: targetDeviceId,
-      pinnedHostPubkeyHex: pinnedMap[targetDeviceId] ?? null,
-      clientName: dev.device_name,
-      clientPlatform: "web",
-      controllerDeviceId: dev.device_id,
-      securityPin,
-      accountToken: null,
-      accountUserId: sess.user_id,
-      accountLease: sess.lease,
-      controllerSeed32: dev.controller_seed_32,
-      reconnectTicket: reconnectTicketsByHost.get(targetDeviceId) ?? null,
-      mediaLaneCount: wireMode === "auto" ? maxLanes : 1,
-      wireMode,
-    });
-  };
-
-  // Tier-2 Official / Built-in Relay (`WSS` primary -> automatic pure-`HTTPS` tunnel fallback)
-  let connected: {
-    view: ConnectedHostView;
-    hostIdentityPubkeyHex: string | null;
-    reconnectTicket: string | null;
-    activeTransportLabel?: string;
-  };
-  if (userTransportMode !== "auto") {
-    connected = await dialCloudRelayAttempt(true, userTransportMode);
-  } else {
-    try {
-      connected = await dialCloudRelayAttempt(false, "auto");
-    } catch (firstErr) {
-      if (isAuthRevokedHttpError(firstErr)) {
-        forceSignOutWebSession("unauthorized");
-        throw firstErr;
-      }
-      const errMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-      const isAuthOrPolicyReject =
-        /PIN_OR_TOKEN_REQUIRED|INVALID_PIN|AUTH_RATE_LIMITED|rate_limited|remote_control_disabled|HOST_IDENTITY_MISMATCH|HOST_KEY_CHANGED|auth_cancelled|MANUAL_APPROVAL_REJECTED|MANUAL_APPROVAL_TIMEOUT|manual_rejected|target_hosting_disabled|target_offline_signaling/i.test(
-          errMsg
-        );
-      if (isAuthOrPolicyReject) {
-        throw firstErr;
-      }
-      // Second-level safety net: if an inspecting proxy accepted HTTP 101 `Upgrade: websocket`
-      // and then killed the binary WS stream mid-handshake (consuming session #1), allocate a
-      // fresh Built-in Cloud Relay session forced strictly over pure HTTPS!
-      pushWebDiag(
-        "WARN",
-        `Primary WSS relay handshake interrupted (${errMsg}); retrying over pure HTTPS tunnel`
-      );
-      connected = await dialCloudRelayAttempt(true, "https_stream");
-    }
-  }
-
-  if (connected.activeTransportLabel) {
-    pushWebDiag(
-      "INFO",
-      `Connected to ${connected.view.host_name} via ${connected.activeTransportLabel}`
-    );
-  }
-
-  if (connected.hostIdentityPubkeyHex) {
-    savePinnedHostPubkey(connected.view.host_id, connected.hostIdentityPubkeyHex);
-  }
-  if (connected.reconnectTicket) {
-    reconnectTicketsByHost.set(connected.view.host_id, connected.reconnectTicket);
-  }
-  hostTargetDeviceMap.set(connected.view.host_id, targetDeviceId);
-  return connected.view;
+  // No official/community relay fallback in this build. Either the self-hosted relay above
+  // connected, or there is nothing left to try: tell the user to configure a node.
+  pushWebDiag(
+    "WARN",
+    `No self-hosted relay configured for ${targetDeviceId}; refusing to use official relay`
+  );
+  throw new Error("PEER_CONNECT_LOGIN_OR_RELAY_REQUIRED: configure a self-hosted relay node first");
 }
 
 // =============================================================================

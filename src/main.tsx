@@ -44,7 +44,24 @@ async function mountApp() {
             access_token?: string;
             connection_mode?: string;
           }>;
+          cloud_session?: Record<string, unknown>;
         };
+        // Cloud-enabled web build: if the auth service also returned a cloud session for the
+        // cookie-authenticated user, persist it so the SPA lists/connects mesh devices.
+        const cloudSession = (manifest as { cloud_session?: Record<string, unknown> }).cloud_session;
+        if (cloudSession && typeof cloudSession.access_token === "string") {
+          try {
+            const { loadWebAuthSession, saveWebAuthSession } = await import(
+              "./web-runtime/webLocalStorage"
+            );
+            const cur = loadWebAuthSession();
+            if (!cur || cur.access_token !== cloudSession.access_token) {
+              saveWebAuthSession(cloudSession as unknown as ReturnType<typeof loadWebAuthSession> & object);
+            }
+          } catch {
+            // ignore session persistence failure
+          }
+        }
         const first = manifest.nodes?.[0];
         if (first?.ws_url) {
           const { loadSelfHostedRelays, saveSelfHostedRelays } = await import(

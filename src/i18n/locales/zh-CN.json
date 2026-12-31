@@ -3385,11 +3385,11 @@
     "errEncryptedUseImportBtn": "检测到加密编码，请用「导入编码」输入口令解密"
   },
   "relayFallback": {
-    "modalTitle": "自建中继节点无法连通 — 是否允许本次改走其他中继？",
+    "modalTitle": "自建中继无法连通",
     "defaultTargetLabel": "目标被控设备",
-    "modalDesc": "连接「{target}」时，P2P 直连与您优先指定的自建中继节点「{relay}」均未能建立连接。为保障私有流量隔离，未经您明确同意不会自动切往外部中继。是否允许本次会话改走官方 / 社区中继节点？",
-    "e2eeSafetyNote": "提示：即使临时改走官方或社区中继，远控音视频与键鼠控制流依然全程保持端到端加密（E2EE），中继节点无法解密任何会话内容。",
-    "approveOnceBtn": "同意并改走其他中继节点（仅本次）",
+    "modalDesc": "自建中继节点不可达，请检查节点地址与访问密钥。本版本不会改走官方或社区中继。",
+    "e2eeSafetyNote": "请确认自建中继在线且访问密钥正确。",
+    "approveOnceBtn": "关闭",
     "openSettingsBtn": "检查自建节点配置"
   },
   "networkProxy": {

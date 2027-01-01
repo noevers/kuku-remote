@@ -15,7 +15,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { isWebControllerRuntime, remoteApi } from "../api/remote";
-import { normalizeLocaleCode } from "../i18n/localeUtils";
 import { CLOUD_COMPILED_IN } from "../config/cloudFeature";
 import { SelfHostedRelayQuickDeployCard } from "./SelfHostedRelayDeployModal";
 import { KrSelect } from "./KrSelect";
@@ -210,9 +209,6 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
   const [localScanning, setLocalScanning] = useState(false);
   const [linuxPresetName, setLinuxPresetName] = useState("");
   const [linuxInstallMode, setLinuxInstallMode] = useState<"server" | "desktop" | "user">("server");
-  const [linuxMirror, setLinuxMirror] = useState<"cn" | "intl">(() =>
-    normalizeLocaleCode(language) === "zh-CN" ? "cn" : "intl"
-  );
   const [linuxAllowMcp, setLinuxAllowMcp] = useState(false);
   const [enrollTokenView, setEnrollTokenView] = useState<DeviceEnrollTokenView | null>(null);
   const [mintingToken, setMintingToken] = useState(false);
@@ -261,7 +257,6 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
       return;
     }
     setTab(!effectiveCloudEnabled && initialTab === "account" ? "peer_id" : initialTab);
-    setLinuxMirror(normalizeLocaleCode(language) === "zh-CN" ? "cn" : "intl");
   }, [open, initialTab, language, effectiveCloudEnabled]);
 
   useEffect(() => {
@@ -332,8 +327,7 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
     }
   }, [open, tab, cloudNodes]);
 
-  const mirrorOrigin =
-    linuxMirror === "cn" ? "https://yc.kukuvm.com" : "https://remote.kukuvm.com";
+  const mirrorOrigin = "https://docs.666889.xyz";
   const buildLinuxInstallCommand = (): string => {
     const scriptUrl = `${mirrorOrigin}/install.sh`;
     const args: string[] = [];
@@ -354,13 +348,7 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
     if (linuxAllowMcp) {
       args.push("--allow-mcp");
     }
-    if (
-      effectiveCloudEnabled &&
-      account?.cloud_url &&
-      !account.cloud_url.includes("api.kukuvm.com") &&
-      !account.cloud_url.includes("cloud.kukuvm.com") &&
-      !account.cloud_url.includes("control-remote.kukuvm.com")
-    ) {
+    if (effectiveCloudEnabled && account?.cloud_url) {
       args.push("--cloud-url", shellQuoteDouble(account.cloud_url));
     }
     const runner = linuxInstallMode === "user" ? "bash -s --" : "sudo bash -s --";
@@ -551,26 +539,6 @@ export function AddDeviceModal(props: AddDeviceModalProps) {
                         {t(labelKey)}
                       </Button>
                     ))}
-                  </div>
-
-                  {/* Mirror selector */}
-                  <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
-                    <Button
-                      type="button"
-                      size="sm" variant={linuxMirror === "cn" ? "default" : "outline"} aria-pressed={linuxMirror === "cn"}
-                      className="h-auto min-h-[28px] min-w-0 whitespace-normal break-words px-2 py-1.5 text-[11.5px] leading-snug"
-                      onClick={() => setLinuxMirror("cn")}
-                    >
-                      {t("linuxEnroll.mirrorCn")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm" variant={linuxMirror === "intl" ? "default" : "outline"} aria-pressed={linuxMirror === "intl"}
-                      className="h-auto min-h-[28px] min-w-0 whitespace-normal break-words px-2 py-1.5 text-[11.5px] leading-snug"
-                      onClick={() => setLinuxMirror("intl")}
-                    >
-                      {t("linuxEnroll.mirrorGlobal")}
-                    </Button>
                   </div>
 
                   {/* Optional Device Name */}

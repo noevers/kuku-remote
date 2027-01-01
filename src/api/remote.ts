@@ -5372,10 +5372,8 @@ export async function fetchPublicReleaseHistory(params?: {
       pushCandidate(DEFAULT_CONTROL_REMOTE_URL);
     }
   } catch {
-    // ignore session lookup failure and fall back to default official origins
+    // ignore session lookup failure; only the configured self-hosted control plane is used
   }
-  pushCandidate("https://control-remote.kukuvm.com");
-  pushCandidate("https://api.kukuvm.com");
 
   const qs = new URLSearchParams();
   qs.set("product", params?.product?.trim() || "kuku-remote");

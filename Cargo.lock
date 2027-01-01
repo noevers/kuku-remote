@@ -176,6 +176,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
+ "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "serde",
@@ -3203,7 +3204,7 @@ dependencies = [
 [[package]]
 name = "kuku-core"
 version = "0.1.9"
-source = "git+https://github.com/kukuvm/kuku-core.git?branch=main#966ff7f6b2c7afacd76b865bfb27905a259cc1aa"
+source = "git+https://github.com/kukuvm/kuku-core.git?branch=main#4d866c8363627ca74f9ed8c562d7328c638b3552"
 dependencies = [
  "serde",
  "serde_json",
@@ -3223,7 +3224,7 @@ dependencies = [
 [[package]]
 name = "kuku-proto"
 version = "0.1.9"
-source = "git+https://github.com/noevers/kuku-proto.git?branch=selfhosted%2Fmain#c070c2011e6806e567c336ad6aa2b5b126b1754a"
+source = "git+https://github.com/noevers/kuku-proto.git?branch=selfhosted%2Fmain#b9bc401a7eaa2640a2d1b01ac9ba5b1e1a0cd6f9"
 dependencies = [
  "chrono",
  "ed25519-dalek 2.2.0",
@@ -6554,7 +6555,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",

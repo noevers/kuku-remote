@@ -35,9 +35,9 @@ export type RelayDockerFlavor = "script" | "compose";
 export type RelayScriptMirror = "cn" | "github";
 
 const DEFAULT_RELAY_PORT = "17690";
-const CN_RELAY_SCRIPT_BASE = "https://downloads.kukuvm.com/kuku-relay";
+const CN_RELAY_SCRIPT_BASE = "https://docs.666889.xyz/kuku-relay";
 const GITHUB_RELAY_SCRIPT_BASE =
-  "https://raw.githubusercontent.com/kukuvm/kuku-relay/main/scripts";
+  "https://raw.githubusercontent.com/noevers/kuku-relay/selfhosted/main/scripts";
 
 /**
  * Validates an Access Key against `kuku-relay/scripts/install.sh` (`validate_access_key`):
@@ -230,7 +230,7 @@ export function SelfHostedRelayQuickDeployCard(props: SelfHostedRelayQuickDeploy
         ? [
             "services:",
             "  kuku-relay:",
-            "    image: ghcr.io/kukuvm/kuku-relay:latest",
+            "    image: kuku-relay:patched",
             "    container_name: kuku-relay",
             "    restart: unless-stopped",
             "    security_opt:",
@@ -255,7 +255,7 @@ export function SelfHostedRelayQuickDeployCard(props: SelfHostedRelayQuickDeploy
         : [
             "services:",
             "  kuku-relay:",
-            "    image: ghcr.io/kukuvm/kuku-relay:latest",
+            "    image: kuku-relay:patched",
             "    container_name: kuku-relay",
             "    restart: unless-stopped",
             "    security_opt:",
@@ -370,7 +370,7 @@ export function SelfHostedRelayQuickDeployCard(props: SelfHostedRelayQuickDeploy
         <div className="flex min-w-0 flex-wrap items-center justify-between">
         <button
           type="button"
-          onClick={() => void remoteApi.openExternalUrl("https://github.com/kukuvm/kuku-relay")}
+          onClick={() => void remoteApi.openExternalUrl("https://github.com/noevers/kuku-relay")}
           style={{
             fontSize: 11,
             fontWeight: 600,
@@ -383,7 +383,7 @@ export function SelfHostedRelayQuickDeployCard(props: SelfHostedRelayQuickDeploy
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
           }}
         >
-          github.com/kukuvm/kuku-relay ↗
+          github.com/noevers/kuku-relay ↗
         </button>
       </div>
 

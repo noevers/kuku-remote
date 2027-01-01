@@ -148,7 +148,10 @@ def patch_app_gradle(flavor: str):
             )
         suffix = {"controller": "", "agent": ".agent", "full": ".full"}[flavor]
         app_id = f"{custom_prefix}{suffix}"
-        app_label = f"{app_label} Custom"
+        app_label = (
+            os.environ.get("KUKU_CUSTOM_APP_LABEL", "").strip()
+            or f"{app_label} Custom"
+        )
     elif custom_prefix:
         suffix = {"controller": "", "agent": ".agent", "full": ".full"}[flavor]
         app_id = f"{custom_prefix}{suffix}"
@@ -599,7 +602,16 @@ def main():
     sync_brand_icons()
     patch_main_activity()
     patch_wry_camera_permissions()
-    resolved_id = f"{FLAVOR_META[flavor][0]}.oss" if is_community_android_build() else FLAVOR_META[flavor][0]
+    custom_prefix = custom_mobile_app_id_prefix()
+    if custom_prefix:
+        suffix = {"controller": "", "agent": ".agent", "full": ".full"}[flavor]
+        resolved_id = f"{custom_prefix}{suffix}"
+    else:
+        resolved_id = (
+            f"{FLAVOR_META[flavor][0]}.oss"
+            if is_community_android_build()
+            else FLAVOR_META[flavor][0]
+        )
     print(f"Configured Android flavor={flavor} ({resolved_id}) at {ANDROID_GEN}")
 
 
